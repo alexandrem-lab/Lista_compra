@@ -26,6 +26,10 @@
     .compartilhar p { font-size: 13px; margin: 0 0 8px; }
     .compartilhar button { width: 100%; margin-top: 8px; background: #e5e7eb; }
     .compartilhar .principal, .adicionar { background: #16a34a; color: white; }
+    .leitor { position: fixed; inset: 0; z-index: 20; background: #000; color: white; display: flex; flex-direction: column;
+              align-items: center; justify-content: center; gap: 16px; padding: 16px; text-align: center; }
+    .leitor video { width: 100%; max-width: 420px; max-height: 65vh; border-radius: 12px; }
+    .leitor button { background: white; color: #111827; min-width: 180px; }
     #areaQr { text-align: center; margin-top: 10px; }
     #qr { width: 100%; max-width: 220px; image-rendering: pixelated; }
     main { max-width: 660px; margin: 0 auto; padding: 16px 16px 90px; }
@@ -76,6 +80,7 @@
         <input id="codigo" type="text" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" />
         <button type="button" id="criar" class="principal">Criar com este código</button>
         <button type="button" id="entrar">Entrar em uma lista existente</button>
+        <button type="button" id="lerQr">📷 Ler QR Code</button>
         <button type="button" id="mostrarQr">Mostrar QR Code</button>
         <div id="areaQr" hidden>
           <canvas id="qr" aria-label="QR Code da lista"></canvas>
@@ -85,6 +90,12 @@
       </div>
     </div>
   </header>
+
+  <div id="leitor" class="leitor" hidden>
+    <p>Aponte a câmera para o QR Code da lista</p>
+    <video id="camera" playsinline muted></video>
+    <button type="button" id="fecharLeitor">Cancelar</button>
+  </div>
 
   <main>
     <form id="formItem">
@@ -2051,13 +2062,12 @@ module.exports = QRCode;
       document.getElementById("areaQr").hidden = false;
     });
 
-    // Quando o site é aberto pelo QR Code
-    async function entrarPeloLink() {
-      const codigo = new URLSearchParams(location.search).get("lista");
-      if (!codigo) return;
-
-      history.replaceState(null, "", location.pathname);
-      if (codigo === codigoAtual) return;
+    // Usado pelo link do QR Code e pelo leitor de dentro do app
+    async function entrarNaLista(codigo) {
+      if (codigo === codigoAtual) {
+        alert("Você já está conectado a essa lista.");
+        return;
+      }
 
       if (codigoAtual) {
         if (!confirm(`Trocar a lista "${codigoAtual}" por "${codigo}"? Os itens atuais continuam salvos.`)) return;
@@ -2067,6 +2077,113 @@ module.exports = QRCode;
       codigoInput.value = codigo;
       await conectar(false);
     }
+
+    async function entrarPeloLink() {
+      const codigo = new URLSearchParams(location.search).get("lista");
+      if (!codigo) return;
+
+      history.replaceState(null, "", location.pathname);
+      if (codigo !== codigoAtual) await entrarNaLista(codigo);
+    }
+
+    // ===== LEITOR DE QR CODE =====
+    const leitorTela = document.getElementById("leitor");
+    const camera = document.getElementById("camera");
+    let leitura = null;   // identifica a leitura em andamento
+
+    function carregarLeitor() {
+      if (window.jsQR) return Promise.resolve();
+
+      return new Promise((ok, falha) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+        script.onload = ok;
+        script.onerror = () => {
+          script.remove();
+          falha(new Error("Não foi possível baixar o leitor. Verifique a internet."));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    function fecharLeitor() {
+      leitura = null;
+      camera.srcObject?.getTracks().forEach(faixa => faixa.stop());
+      camera.srcObject = null;
+      leitorTela.hidden = true;
+    }
+
+    // Aceita o link do QR Code ou apenas o código
+    function codigoDoQr(texto) {
+      let codigo = texto.trim();
+
+      try {
+        codigo = new URL(codigo).searchParams.get("lista") || "";
+      } catch (erro) { /* não é um link */ }
+
+      return /^[a-z0-9-]{6,30}$/.test(codigo) ? codigo : null;
+    }
+
+    async function abrirLeitor() {
+      const atual = leitura = {};
+      mostrarMenu(false);
+      leitorTela.hidden = false;
+
+      try {
+        await carregarLeitor();
+        const fluxo = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+
+        // Cancelou enquanto a câmera abria
+        if (leitura !== atual) {
+          fluxo.getTracks().forEach(faixa => faixa.stop());
+          return;
+        }
+
+        camera.srcObject = fluxo;
+        await camera.play();
+
+        const quadro = document.createElement("canvas");
+        const ctx = quadro.getContext("2d", { willReadFrequently: true });
+
+        (function procurar() {
+          if (leitura !== atual) return;
+
+          if (camera.videoWidth) {
+            quadro.width = camera.videoWidth;
+            quadro.height = camera.videoHeight;
+            ctx.drawImage(camera, 0, 0);
+
+            const imagem = ctx.getImageData(0, 0, quadro.width, quadro.height);
+            const achado = jsQR(imagem.data, imagem.width, imagem.height);
+            const codigo = achado && codigoDoQr(achado.data);
+
+            if (codigo) {
+              fecharLeitor();
+              entrarNaLista(codigo);
+              return;
+            }
+          }
+
+          setTimeout(procurar, 200);
+        })();
+      } catch (erro) {
+        if (leitura !== atual) return;
+        fecharLeitor();
+        alert(erro.name === "NotAllowedError"
+          ? "Permita o uso da câmera nas configurações do navegador."
+          : "Não foi possível ler o QR Code. " + erro.message);
+      }
+    }
+
+    document.getElementById("lerQr").addEventListener("click", abrirLeitor);
+    document.getElementById("fecharLeitor").addEventListener("click", fecharLeitor);
+    // Desliga a câmera se sair do app
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) fecharLeitor();
+    });
 
     async function reconectar() {
       if (!codigoAtual || pararDeOuvir) return;
