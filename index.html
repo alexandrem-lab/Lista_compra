@@ -2,528 +2,688 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Lista de Compras</title>
 
-  <link rel="apple-touch-icon" sizes="180x180" href="Apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Compras">
-  <meta name="theme-color" content="#16a34a">
-
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    input, textarea {
-      user-select: auto;
-      font-size: 17px !important;
-      -webkit-text-size-adjust: 100%;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: #f1f3f5;
-      color: #111827;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* Topo Verde Exato */
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: #16a34a;
-      color: #ffffff;
-      padding: max(14px, env(safe-area-inset-top)) 16px 14px 16px;
-      text-align: center;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-
-    main {
-      padding: 16px;
-      padding-bottom: 120px;
-      max-width: 650px;
-      margin: 0 auto;
-    }
-
-    /* Linha de Adicionar Item */
-    .form-topo {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .form-topo input {
-      flex: 1;
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      padding: 10px 14px;
-      color: #111827;
-      outline: none;
-    }
-
-    .form-topo input::placeholder {
-      color: #9ca3af;
-    }
-
-    .form-topo button {
-      background: #16a34a;
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      padding: 0 18px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .form-topo button:active {
-      background: #15803d;
-    }
-
-    /* Card Branco Unificado */
-    .card-principal {
-      background: #ffffff;
-      border-radius: 12px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-      overflow: hidden;
-    }
-
-    .swipe-container {
-      position: relative;
-      background: #ef4444; /* Vermelho do apagar */
-      overflow: hidden;
-    }
-
-    .swipe-container:not(:last-child)::after {
-      content: "";
-      position: absolute;
-      left: 16px;
-      right: 16px;
-      bottom: 0;
-      height: 1px;
-      background: #f3f4f6;
-      z-index: 5;
-      pointer-events: none;
-    }
-
-    .btn-apagar-bg {
-      position: absolute;
-      right: 0;
-      top: 0;
-      bottom: 0;
-      width: 80px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: #ffffff;
-      font-size: 12px;
-      font-weight: 700;
-      gap: 2px;
-      cursor: pointer;
-    }
-
-    .item-linha {
-      position: relative;
-      background: #ffffff;
-      padding: 14px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      transform: translateX(0px);
-      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-      z-index: 2;
-    }
-
-    .item-info {
-      flex: 1;
-      padding-right: 12px;
-    }
-
-    .item-nome {
-      font-size: 16px;
-      font-weight: 700;
-      color: #111827;
-      word-break: break-word;
-    }
-
-    .item-status {
-      font-size: 12px;
-      color: #d97706;
-      margin-top: 3px;
-      font-weight: 500;
-    }
-
-    .item-status.preenchido {
-      color: #16a34a;
-    }
-
-    .item-controles {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 6px;
-    }
-
-    .inputs-wrapper {
-      display: flex;
-      gap: 8px;
-    }
-
-    .campo-pequeno {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-    }
-
-    .campo-rotulo {
-      font-size: 10px;
-      color: #6b7280;
-      font-weight: 600;
-    }
-
-    .campo-pequeno input {
-      width: 65px;
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      padding: 4px 6px;
-      text-align: center;
-      color: #111827;
-      outline: none;
-      height: 32px;
-    }
-
-    .campo-pequeno input:focus {
-      border-color: #16a34a;
-    }
-
-    .item-subtotal-texto {
-      font-size: 12px;
-      font-weight: 700;
-      color: #16a34a;
-    }
-
-    .lista-vazia {
-      padding: 36px 16px;
-      text-align: center;
-      color: #9ca3af;
-      font-size: 14px;
-    }
-
-    /* Barra Fixa Inferior */
-    .barra-rodape {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 20;
-      background: #ffffff;
-      border-top: 1px solid #e5e7eb;
-      padding: 14px 20px calc(14px + env(safe-area-inset-bottom)) 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.05);
-    }
-
-    .rodape-label {
-      font-size: 15px;
-      font-weight: 700;
-      color: #111827;
-    }
-
-    .rodape-total {
-      font-size: 20px;
-      font-weight: 800;
-      color: #16a34a;
-    }
-
-    .botoes-aux {
-      display: flex;
-      gap: 8px;
-      margin-top: 16px;
-    }
-
-    .btn-aux {
-      flex: 1;
-      background: #e5e7eb;
-      color: #374151;
-      border: none;
-      padding: 8px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      text-align: center;
-      cursor: pointer;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif; background: #f3f4f6; color: #111827; }
+    header { position: sticky; top: 0; z-index: 10; background: #16a34a; color: white; padding: 14px 56px; text-align: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    .situacao { font-size: 12px; margin-top: 2px; }
+    button { font: inherit; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; padding: 10px 14px; }
+    input { width: 100%; min-width: 0; font-size: 16px; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; background: white; }
+    input:focus { outline: 2px solid #16a34a; }
+    label { display: block; font-size: 11px; font-weight: bold; color: #6b7280; margin-bottom: 3px; }
+    .menu-botao { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; color: white; font-size: 24px; }
+    .menu { position: absolute; right: 8px; top: 100%; width: min(300px, calc(100vw - 16px)); max-height: 75vh; overflow-y: auto;
+            background: white; color: #111827; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.2); padding: 6px; text-align: left; }
+    .menu > button { display: block; width: 100%; text-align: left; background: white; padding: 13px 12px; }
+    .menu > button:active { background: #f3f4f6; }
+    .menu .perigo { color: #dc2626; }
+    .compartilhar { border-top: 1px solid #e5e7eb; padding: 10px 8px 4px; }
+    .compartilhar p { font-size: 13px; margin: 0 0 8px; }
+    .compartilhar button { width: 100%; margin-top: 8px; background: #e5e7eb; }
+    .compartilhar .principal, .adicionar { background: #16a34a; color: white; }
+    main { max-width: 660px; margin: 0 auto; padding: 16px 16px 90px; }
+    .linha-nome { display: flex; gap: 8px; }
+    .opcionais { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 16px; }
+    #lista { background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    #lista:empty { display: none; }
+    .linha { position: relative; overflow: hidden; border-bottom: 1px solid #f3f4f6; }
+    .conteudo { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px;
+                background: white; touch-action: pan-y; transition: margin .2s; }
+    .arrastando .conteudo { transition: none; user-select: none; }
+    .linha:last-child { border-bottom: none; }
+    .info { flex: 1; min-width: 0; }
+    .item-nome { font-weight: bold; word-break: break-word; }
+    .item-status { font-size: 12px; font-weight: bold; margin-top: 4px; }
+    .pendente { color: #d97706; }
+    .preenchido { color: #16a34a; }
+    .remover { position: absolute; top: 0; bottom: 0; right: 0; width: 90px; border-radius: 0; background: #dc2626; color: white; visibility: hidden; }
+    .aberta .remover, .arrastando .remover { visibility: visible; }
+    .valores { text-align: right; }
+    .campos { display: flex; gap: 8px; text-align: center; }
+    .campos input { width: 66px; text-align: center; padding: 6px 4px; }
+    .item-total { font-size: 13px; font-weight: bold; color: #16a34a; margin-top: 8px; }
+    .vazio { text-align: center; color: #6b7280; padding: 24px 10px; }
+    .barra-total { position: fixed; left: 0; right: 0; bottom: 0; background: white; border-top: 1px solid #e5e7eb;
+                   padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; font-weight: bold; }
+    .valor-total { color: #16a34a; font-size: 19px; }
   </style>
 </head>
+
 <body>
 
   <header>
     <h1>🛒 Lista de Compras</h1>
+    <div id="situacao" class="situacao">Lista só neste aparelho</div>
+    <button type="button" id="abrirMenu" class="menu-botao" aria-label="Abrir menu" aria-expanded="false">☰</button>
+
+    <div id="menu" class="menu" hidden>
+      <button type="button" id="exportar">💾 Backup</button>
+      <button type="button" id="restaurar">📂 Restaurar</button>
+      <input type="file" id="importar" accept=".json" hidden />
+      <button type="button" id="limpar" class="perigo">🗑️ Limpar tudo</button>
+      <button type="button" id="abrirCompartilhar">🔗 Compartilhar lista ▾</button>
+
+      <div id="compartilhar" class="compartilhar" hidden>
+        <p>Uma pessoa cria o código. A outra digita o mesmo código e toca em Entrar.</p>
+        <label for="codigo">Código (6 a 30 letras, números ou -)</label>
+        <input id="codigo" type="text" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" />
+        <button type="button" id="criar" class="principal">Criar com este código</button>
+        <button type="button" id="entrar">Entrar em uma lista existente</button>
+        <button type="button" id="desconectar">Desconectar</button>
+      </div>
+    </div>
   </header>
 
   <main>
-    <form id="formAdicionar" class="form-topo">
-      <input id="nomeInput" type="text" placeholder="Adicionar item..." autocomplete="off" />
-      <button type="submit">Adicionar</button>
+    <form id="formItem">
+      <div class="linha-nome">
+        <input id="item" type="text" placeholder="Adicionar item..." aria-label="Nome do item" autocomplete="off" />
+        <button type="submit" class="adicionar">Adicionar</button>
+      </div>
+
+      <div class="opcionais">
+        <input id="novaQuantidade" type="text" inputmode="decimal" placeholder="Qtd. (opcional)" aria-label="Quantidade" autocomplete="off" />
+        <input id="novoValor" type="text" inputmode="decimal" placeholder="Valor un. (opcional)" aria-label="Valor unitário" autocomplete="off" />
+      </div>
     </form>
 
-    <div class="card-principal" id="listaItens">
-      <div id="msgVazio" class="lista-vazia">Nenhum item adicionado ainda.</div>
-    </div>
-
-    <div class="botoes-aux">
-      <button type="button" id="btnExportar" class="btn-aux">Backup</button>
-      <label for="inputImportar" class="btn-aux">Restaurar</label>
-      <input type="file" id="inputImportar" accept=".json" hidden />
-      <button type="button" id="btnLimparTudo" class="btn-aux" style="color: #dc2626;">Limpar tudo</button>
-    </div>
+    <div id="lista"></div>
+    <div id="vazio" class="vazio">Nenhum item adicionado ainda.</div>
   </main>
 
-  <div class="barra-rodape">
-    <div class="rodape-label">Total geral</div>
-    <div id="totalGeral" class="rodape-total">R$ 0,00</div>
+  <div class="barra-total">
+    <span>Total geral</span>
+    <div id="totalGeral" class="valor-total">R$ 0,00</div>
   </div>
 
   <script>
-    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    // ===== COLE AQUI OS DADOS DO SEU PROJETO FIREBASE =====
+    const firebaseConfig = {
+      apiKey: "",
+      authDomain: "",
+      databaseURL: "",
+      projectId: "",
+      appId: ""
+    };
+    // ======================================================
 
-    const CHAVE = "listaComprasV4";
-    let itens = [];
-
-    try {
-      itens = JSON.parse(localStorage.getItem(CHAVE) || "[]");
-      if (!Array.isArray(itens)) itens = [];
-    } catch {
-      itens = [];
+    function ler(chave) {
+      try {
+        const dados = JSON.parse(localStorage.getItem(chave) || "[]");
+        return Array.isArray(dados) ? dados : [];
+      } catch (erro) {
+        return [];
+      }
     }
 
-    const form = document.getElementById("formAdicionar");
-    const nomeInput = document.getElementById("nomeInput");
-    const lista = document.getElementById("listaItens");
+    let codigoAtual = localStorage.getItem("codigoLista") || "";
+    // A lista pessoal e a compartilhada ficam guardadas separadas
+    let itens = ler(codigoAtual ? "listaCompartilhada" : "listaCompras");
+    let nuvem = null;          // funções do Firebase
+    let pronto = false;        // lista compartilhada já carregada
+    let pararDeOuvir = null;
+
+    const form = document.getElementById("formItem");
+    const itemInput = document.getElementById("item");
+    const quantidadeInput = document.getElementById("novaQuantidade");
+    const valorInput = document.getElementById("novoValor");
+    const lista = document.getElementById("lista");
     const totalGeral = document.getElementById("totalGeral");
-    const inputImportar = document.getElementById("inputImportar");
+    const vazio = document.getElementById("vazio");
+    const importarInput = document.getElementById("importar");
 
-    function salvar() {
-      localStorage.setItem(CHAVE, JSON.stringify(itens));
+    function converterNumero(texto) {
+      if (texto === null || texto === undefined) return 0;
+
+      texto = String(texto)
+        .trim()
+        .replace("R$", "")
+        .replace(/\s/g, "");
+
+      if (texto === "") return 0;
+
+      if (texto.includes(",") && texto.includes(".")) {
+        texto = texto.replace(/\./g, "").replace(",", ".");
+      } else if (texto.includes(",")) {
+        texto = texto.replace(",", ".");
+      }
+
+      const numero = Number(texto);
+      return isNaN(numero) ? 0 : numero;
     }
 
-    function formatarMoeda(val) {
-      return Number(val || 0).toLocaleString("pt-BR", {
+    function formatar(valor) {
+      return Number(valor || 0).toLocaleString("pt-BR", {
         style: "currency",
         currency: "BRL"
       });
     }
 
-    function converterNum(texto) {
-      if (!texto) return 0;
-      let str = String(texto).trim().replace("R$", "").replace(/\s/g, "");
-      if (str.includes(",") && str.includes(".")) str = str.replace(/\./g, "").replace(",", ".");
-      else if (str.includes(",")) str = str.replace(",", ".");
-      const n = Number(str);
-      return Number.isFinite(n) && n >= 0 ? n : 0;
+    // Mostra os números nos campos com vírgula (ex.: 2,5)
+    function paraCampo(numero) {
+      return numero ? String(Number(numero)).replace(".", ",") : "";
     }
 
-    function atualizarTotais() {
-      const total = itens.reduce((s, it) => s + (Number(it.qtd || 0) * Number(it.preco || 0)), 0);
-      totalGeral.textContent = formatarMoeda(total);
+    function salvar() {
+      const chave = codigoAtual ? "listaCompartilhada" : "listaCompras";
+      localStorage.setItem(chave, JSON.stringify(itens));
     }
 
-    function renderizar() {
-      lista.innerHTML = "";
+    function novoId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
 
-      if (itens.length === 0) {
-        lista.innerHTML = `<div class="lista-vazia">Nenhum item adicionado ainda.</div>`;
-        atualizarTotais();
-        return;
+    // Garante que todo item tenha identificação e campos válidos
+    function normalizar(dados) {
+      const agora = Date.now();
+
+      return dados
+        .filter(d => d && typeof d.item === "string" && d.item.trim())
+        .map((d, i) => ({
+          id: typeof d.id === "string" && /^[a-z0-9]+$/.test(d.id) ? d.id : novoId(),
+          ordem: Number(d.ordem) || agora - i,
+          item: d.item,
+          quantidade: Number(d.quantidade) || 0,
+          valor: Number(d.valor) || 0
+        }));
+    }
+
+    function paraNuvem(listaItens) {
+      return Object.fromEntries(listaItens.map(({ id, ...dados }) => [id, dados]));
+    }
+
+    // Só permite editar a lista compartilhada depois que ela foi carregada
+    function podeEditar() {
+      if (!codigoAtual || pronto) return true;
+      alert("Ainda sem conexão com a lista compartilhada. Verifique a internet.");
+      return false;
+    }
+
+    // Envia somente o que mudou, para um não apagar a edição do outro
+    function enviar(mudancas) {
+      if (!codigoAtual) return;
+
+      nuvem.update(nuvem.ref(nuvem.db, `listas/${codigoAtual}`), mudancas)
+        .catch(() => alert("Não foi possível enviar a alteração."));
+    }
+
+    function totalDoItem(item) {
+      return Number(item.quantidade || 0) * Number(item.valor || 0);
+    }
+
+    // Atualiza o aviso e o total de um item sem redesenhar a lista
+    function atualizarCard(card, item) {
+      const preenchido = item.quantidade > 0 && item.valor > 0;
+      const status = card.querySelector(".item-status");
+
+      status.className = `item-status ${preenchido ? "preenchido" : "pendente"}`;
+      status.textContent = preenchido ? "Preenchido" : "Pendente";
+      card.querySelector(".item-total").textContent = "Total: " + formatar(totalDoItem(item));
+    }
+
+    const cards = new Map();
+
+    const LARGURA_APAGAR = 90;
+
+    function moverCard(card, x) {
+      card.querySelector(".conteudo").style.marginRight = x ? `${-x}px` : "";
+    }
+
+    function fecharCards(exceto) {
+      document.querySelectorAll(".linha.aberta").forEach(card => {
+        if (card === exceto) return;
+        card.classList.remove("aberta");
+        moverCard(card, 0);
+      });
+    }
+
+    // Deslizar da direita para a esquerda mostra o botão Apagar
+    function ativarDeslize(card) {
+      const conteudo = card.querySelector(".conteudo");
+      let inicio = null;
+      let x = 0;
+      let arrastou = false;
+
+      conteudo.addEventListener("pointerdown", e => {
+        fecharCards(card);
+        arrastou = false;
+        // Não arrasta o campo que está sendo digitado
+        if (e.button !== 0 || e.target === document.activeElement) return;
+        inicio = { x: e.clientX, y: e.clientY, base: card.classList.contains("aberta") ? -LARGURA_APAGAR : 0 };
+        x = inicio.base;
+      });
+
+      conteudo.addEventListener("pointermove", e => {
+        if (!inicio) return;
+        const dx = e.clientX - inicio.x;
+        const dy = e.clientY - inicio.y;
+
+        if (!card.classList.contains("arrastando")) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          if (Math.abs(dy) > Math.abs(dx)) { inicio = null; return; } // é rolagem
+          card.classList.add("arrastando");
+          arrastou = true;
+          conteudo.setPointerCapture(e.pointerId);
+        }
+
+        x = Math.min(0, Math.max(-LARGURA_APAGAR, inicio.base + dx));
+        moverCard(card, x);
+      });
+
+      function soltar() {
+        inicio = null;
+        if (!card.classList.contains("arrastando")) return;
+        card.classList.remove("arrastando");
+
+        const abrir = x < -LARGURA_APAGAR / 2;
+        card.classList.toggle("aberta", abrir);
+        moverCard(card, abrir ? -LARGURA_APAGAR : 0);
       }
 
-      itens.forEach((it, idx) => {
-        const qtd = Number(it.qtd || 0);
-        const preco = Number(it.preco || 0);
-        const subtotal = qtd * preco;
-        const preenchido = qtd > 0 && preco > 0;
+      conteudo.addEventListener("pointerup", soltar);
+      conteudo.addEventListener("pointercancel", soltar);
 
-        const container = document.createElement("div");
-        container.className = "swipe-container";
+      // Tocar na linha aberta apenas fecha
+      conteudo.addEventListener("click", e => {
+        if (!arrastou && card.classList.contains("aberta")) fecharCards();
+      });
+    }
 
-        container.innerHTML = `
-          <div class="btn-apagar-bg" data-idx="${idx}">
-            ✕ Apagar
-          </div>
-          <div class="item-linha" data-idx="${idx}">
-            <div class="item-info">
-              <div class="item-nome">${it.nome}</div>
-              <div class="item-status ${preenchido ? 'preenchido' : ''}" id="status-${idx}">
-                ${preenchido ? '✔ Preenchido' : 'Pendente'}
-              </div>
+    function criarCard(id) {
+      const card = document.createElement("div");
+      card.className = "linha";
+
+      card.innerHTML = `
+        <button type="button" class="remover">Apagar</button>
+
+        <div class="conteudo">
+        <div class="info">
+          <div class="item-nome"></div>
+          <div class="item-status"></div>
+        </div>
+
+        <div class="valores">
+          <div class="campos">
+            <div>
+              <label for="quantidade-${id}">Qtd.</label>
+              <input id="quantidade-${id}" type="text" inputmode="decimal" placeholder="0" data-campo="quantidade" />
             </div>
 
-            <div class="item-controles">
-              <div class="inputs-wrapper">
-                <div class="campo-pequeno">
-                  <span class="campo-rotulo">Qtd.</span>
-                  <input type="text" inputmode="decimal" placeholder="0" value="${qtd > 0 ? qtd : ''}" data-campo="qtd" data-idx="${idx}" />
-                </div>
-                <div class="campo-pequeno">
-                  <span class="campo-rotulo">Valor un.</span>
-                  <input type="text" inputmode="decimal" placeholder="0,00" value="${preco > 0 ? String(preco).replace('.', ',') : ''}" data-campo="preco" data-idx="${idx}" />
-                </div>
-              </div>
-              <div class="item-subtotal-texto" id="subtotal-${idx}">
-                Total: ${formatarMoeda(subtotal)}
-              </div>
+            <div>
+              <label for="valor-${id}">Valor un.</label>
+              <input id="valor-${id}" type="text" inputmode="decimal" placeholder="0,00" data-campo="valor" />
             </div>
           </div>
-        `;
 
-        lista.appendChild(container);
+          <div class="item-total"></div>
+        </div>
+        </div>
+      `;
+
+      ativarDeslize(card);
+
+      card.querySelector(".remover").addEventListener("click", () => {
+        if (!podeEditar()) return;
+        itens = itens.filter(i => i.id !== id);
+        salvar();
+        calcular();
+        enviar({ [`itens/${id}`]: null });
+      });
+
+      card.querySelectorAll("input[data-campo]").forEach(campo => {
+        campo.addEventListener("input", () => {
+          const item = itens.find(i => i.id === id);
+          if (!item || !podeEditar()) return;
+
+          const nome = campo.dataset.campo;
+          item[nome] = converterNumero(campo.value);
+          atualizarCard(card, item);
+          salvar();
+          atualizarTotais();
+          enviar({ [`itens/${id}/${nome}`]: item[nome] });
+        });
+      });
+
+      return card;
+    }
+
+    function calcular() {
+      const ids = new Set(itens.map(i => i.id));
+
+      cards.forEach((card, id) => {
+        if (!ids.has(id)) {
+          card.remove();
+          cards.delete(id);
+        }
+      });
+
+      itens.forEach((item, posicao) => {
+        if (!cards.has(item.id)) cards.set(item.id, criarCard(item.id));
+        const card = cards.get(item.id);
+
+        // Só move o card se estiver fora do lugar (para não fechar o teclado)
+        if (lista.children[posicao] !== card) {
+          lista.insertBefore(card, lista.children[posicao] || null);
+        }
+
+        card.querySelector(".item-nome").textContent = item.item;
+        atualizarCard(card, item);
+
+        card.querySelectorAll("input[data-campo]").forEach(campo => {
+          if (campo !== document.activeElement) {
+            campo.value = paraCampo(item[campo.dataset.campo]);
+          }
+        });
       });
 
       atualizarTotais();
-      configurarEventos();
+      vazio.style.display = itens.length === 0 ? "block" : "none";
     }
 
-    function configurarEventos() {
-      document.querySelectorAll("input[data-campo]").forEach(input => {
-        function atualizarCampo() {
-          const idx = Number(input.dataset.idx);
-          const campo = input.dataset.campo;
-          const val = converterNum(input.value);
-
-          itens[idx][campo] = val;
-          salvar();
-
-          const sub = Number(itens[idx].qtd || 0) * Number(itens[idx].preco || 0);
-          const spanSub = document.getElementById(`subtotal-${idx}`);
-          if (spanSub) spanSub.textContent = `Total: ${formatarMoeda(sub)}`;
-
-          const statusElem = document.getElementById(`status-${idx}`);
-          const preenchido = Number(itens[idx].qtd || 0) > 0 && Number(itens[idx].preco || 0) > 0;
-          if (statusElem) {
-            statusElem.textContent = preenchido ? '✔ Preenchido' : 'Pendente';
-            statusElem.className = `item-status ${preenchido ? 'preenchido' : ''}`;
-          }
-
-          atualizarTotais();
-        }
-
-        input.addEventListener("input", atualizarCampo);
-        input.addEventListener("change", atualizarCampo);
-        input.addEventListener("blur", atualizarCampo);
-      });
-
-      document.querySelectorAll(".btn-apagar-bg").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const idx = Number(btn.dataset.idx);
-          itens.splice(idx, 1);
-          salvar();
-          renderizar();
-        });
-      });
-
-      // Swipe lateral para apagar
-      document.querySelectorAll(".item-linha").forEach(linha => {
-        let startX = 0;
-        let currentX = 0;
-        let aberto = false;
-
-        linha.addEventListener("touchstart", (e) => {
-          startX = e.touches[0].clientX;
-        }, { passive: true });
-
-        linha.addEventListener("touchmove", (e) => {
-          const diff = e.touches[0].clientX - startX;
-          if (diff < 0) {
-            currentX = Math.max(diff, -80);
-            linha.style.transform = `translateX(${currentX}px)`;
-          } else if (aberto && diff > 0) {
-            currentX = Math.min(-80 + diff, 0);
-            linha.style.transform = `translateX(${currentX}px)`;
-          }
-        }, { passive: true });
-
-        linha.addEventListener("touchend", () => {
-          if (currentX < -40) {
-            linha.style.transform = "translateX(-80px)";
-            aberto = true;
-          } else {
-            linha.style.transform = "translateX(0px)";
-            aberto = false;
-          }
-        });
-      });
+    function atualizarTotais() {
+      const soma = itens.reduce((total, item) => total + totalDoItem(item), 0);
+      totalGeral.textContent = formatar(soma);
     }
 
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const nome = nomeInput.value.trim();
-      if (!nome) return;
+    form.addEventListener("submit", function (evento) {
+      evento.preventDefault();
 
-      itens.push({ nome: nome, qtd: 0, preco: 0 });
-      nomeInput.value = "";
+      const item = itemInput.value.trim();
+
+      if (!item) {
+        itemInput.focus();
+        return;
+      }
+
+      if (!podeEditar()) return;
+
+      // unshift coloca o item novo no TOPO da lista
+      const novo = {
+        id: novoId(),
+        ordem: Date.now(),
+        item: item,
+        quantidade: converterNumero(quantidadeInput.value),
+        valor: converterNumero(valorInput.value)
+      };
+      itens.unshift(novo);
+
+      form.reset();
+      itemInput.focus();
+
       salvar();
-      renderizar();
+      calcular();
+      enviar({ [`itens/${novo.id}`]: paraNuvem([novo])[novo.id] });
     });
 
-    document.getElementById("btnExportar").addEventListener("click", () => {
-      if (!itens.length) return alert("A lista está vazia.");
-      const blob = new Blob([JSON.stringify(itens, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `compras-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
+    document.getElementById("exportar").addEventListener("click", () => {
+      if (itens.length === 0) {
+        alert("A lista está vazia.");
+        return;
+      }
+
+      const dados = JSON.stringify(itens, null, 2);
+      const blob = new Blob([dados], { type: "application/json" });
+      const link = document.createElement("a");
+      const data = new Date().toISOString().slice(0, 10);
+
+      link.href = URL.createObjectURL(blob);
+      link.download = `lista-compras-${data}.json`;
+      link.click();
+
+      URL.revokeObjectURL(link.href);
+
+      alert("Backup salvo! Verifique a pasta de Downloads do navegador.");
     });
 
-    inputImportar.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
+    importarInput.addEventListener("change", evento => {
+      const arquivo = evento.target.files[0];
+
+      if (!arquivo) return;
+
+      const leitor = new FileReader();
+
+      leitor.onload = () => {
         try {
-          itens = JSON.parse(reader.result);
+          const dadosImportados = JSON.parse(leitor.result);
+
+          if (!Array.isArray(dadosImportados)) {
+            alert("Arquivo de backup inválido.");
+            return;
+          }
+
+          if (!podeEditar()) return;
+          if (itens.length && !confirm("O backup vai substituir a lista atual. Continuar?")) return;
+
+          itens = normalizar(dadosImportados);
           salvar();
-          renderizar();
-        } catch {
-          alert("Arquivo inválido.");
+          calcular();
+          enviar({ itens: paraNuvem(itens) });
+
+          alert("Backup carregado com sucesso!");
+        } catch (erro) {
+          alert("Não foi possível ler o arquivo de backup.");
         }
       };
-      reader.readAsText(file);
-      e.target.value = "";
+
+      leitor.readAsText(arquivo);
+      evento.target.value = "";
     });
 
-    document.getElementById("btnLimparTudo").addEventListener("click", () => {
-      if (itens.length && confirm("Deseja apagar todos os itens da lista?")) {
+    document.getElementById("limpar").addEventListener("click", () => {
+      if (itens.length === 0) return;
+
+      if (!podeEditar()) return;
+
+      const aviso = codigoAtual ? " Ela será apagada para todos os conectados." : "";
+
+      if (confirm("Deseja realmente limpar toda a lista?" + aviso)) {
         itens = [];
         salvar();
-        renderizar();
+        calcular();
+        enviar({ itens: null });
       }
     });
 
-    renderizar();
+    // ===== COMPARTILHAMENTO =====
+    const menu = document.getElementById("menu");
+    const codigoInput = document.getElementById("codigo");
+    const situacao = document.getElementById("situacao");
+    const botaoCriar = document.getElementById("criar");
+    const botaoEntrar = document.getElementById("entrar");
+    const botaoDesconectar = document.getElementById("desconectar");
+
+    // Sugestão de código gerada ao abrir; o usuário pode trocar
+    const sugestao = "lista-" + Math.random().toString(36).slice(2, 8);
+    codigoInput.value = codigoAtual || localStorage.getItem("meuCodigo") || sugestao;
+
+    function atualizarMenu(texto) {
+      situacao.textContent = texto ||
+        (codigoAtual ? `Conectando: ${codigoAtual}...` : "Lista só neste aparelho");
+      botaoCriar.hidden = botaoEntrar.hidden = Boolean(codigoAtual);
+      botaoDesconectar.hidden = !codigoAtual;
+      codigoInput.readOnly = Boolean(codigoAtual);
+    }
+
+    async function carregarFirebase() {
+      if (nuvem) return nuvem;
+
+      if (!firebaseConfig.apiKey || !firebaseConfig.databaseURL) {
+        throw new Error("Falta configurar o Firebase no arquivo.");
+      }
+
+      const base = "https://www.gstatic.com/firebasejs/13.4.0/";
+      const [app, auth, banco] = await Promise.all([
+        import(base + "firebase-app.js"),
+        import(base + "firebase-auth.js"),
+        import(base + "firebase-database.js")
+      ]);
+
+      const projeto = app.getApps()[0] || app.initializeApp(firebaseConfig);
+      await auth.signInAnonymously(auth.getAuth(projeto));
+
+      nuvem = { ...banco, db: banco.getDatabase(projeto) };
+      return nuvem;
+    }
+
+    function ouvir() {
+      let online = false;
+      let recebido = false;
+
+      const mostrar = () => atualizarMenu(
+        online && recebido ? `🟢 Compartilhada: ${codigoAtual}` : `🟠 Sem conexão: ${codigoAtual}`
+      );
+
+      const pararConexao = nuvem.onValue(nuvem.ref(nuvem.db, ".info/connected"), foto => {
+        online = foto.val() === true;
+        mostrar();
+      });
+
+      const pararLista = nuvem.onValue(nuvem.ref(nuvem.db, `listas/${codigoAtual}`), foto => {
+        if (!foto.exists()) {
+          alert("Essa lista compartilhada não existe mais.");
+          desconectar();
+          return;
+        }
+
+        const dados = foto.val().itens || {};
+        itens = normalizar(Object.entries(dados).map(([id, d]) => ({ ...d, id })))
+          .sort((a, b) => b.ordem - a.ordem);
+
+        pronto = recebido = true;
+        salvar();
+        calcular();
+        mostrar();
+      }, () => atualizarMenu("🔴 Acesso negado. Confira as regras do Firebase."));
+
+      pararDeOuvir = () => {
+        pararConexao();
+        pararLista();
+      };
+    }
+
+    async function conectar(criar) {
+      const codigo = codigoInput.value.trim().toLowerCase();
+
+      if (!/^[a-z0-9-]{6,30}$/.test(codigo)) {
+        alert("Use de 6 a 30 caracteres: letras sem acento, números ou -");
+        return;
+      }
+
+      botaoCriar.disabled = botaoEntrar.disabled = true;
+
+      try {
+        await carregarFirebase();
+        const referencia = nuvem.ref(nuvem.db, `listas/${codigo}`);
+
+        if (criar) {
+          // Transação: o servidor só grava se o código ainda não existir
+          const resultado = await nuvem.runTransaction(referencia, atual => {
+            if (atual !== null) return; // já existe: cancela
+            return { criado: Date.now(), itens: paraNuvem(itens) };
+          }, { applyLocally: false });
+
+          if (!resultado.committed) {
+            alert("Esse código já está registrado. Troque por outro.");
+            codigoInput.focus();
+            return;
+          }
+
+          localStorage.setItem("meuCodigo", codigo);
+        } else {
+          const foto = await nuvem.get(referencia);
+
+          if (!foto.exists()) {
+            alert("Nenhuma lista encontrada com esse código.");
+            return;
+          }
+
+          if (!confirm("Você passará a ver a lista compartilhada. Sua lista pessoal fica guardada e volta ao desconectar. Continuar?")) {
+            return;
+          }
+        }
+
+        codigoAtual = codigoInput.value = codigo;
+        localStorage.setItem("codigoLista", codigo);
+        mostrarMenu(false);
+        ouvir();
+      } catch (erro) {
+        alert("Não foi possível conectar. " + erro.message);
+      } finally {
+        botaoCriar.disabled = botaoEntrar.disabled = false;
+      }
+    }
+
+    function desconectar() {
+      if (pararDeOuvir) pararDeOuvir();
+      pararDeOuvir = null;
+      pronto = false;
+      codigoAtual = "";
+      localStorage.removeItem("codigoLista");
+      localStorage.removeItem("listaCompartilhada");
+      itens = normalizar(ler("listaCompras"));
+      calcular();
+      atualizarMenu();
+    }
+
+    const abrirMenu = document.getElementById("abrirMenu");
+    const compartilhar = document.getElementById("compartilhar");
+
+    function mostrarMenu(aberto) {
+      menu.hidden = !aberto;
+      abrirMenu.setAttribute("aria-expanded", aberto);
+      if (!aberto) compartilhar.hidden = true;
+    }
+
+    abrirMenu.addEventListener("click", () => mostrarMenu(menu.hidden));
+
+    // Toque fora do menu fecha
+    document.addEventListener("click", evento => {
+      if (!menu.contains(evento.target) && evento.target !== abrirMenu) mostrarMenu(false);
+    });
+
+    document.getElementById("abrirCompartilhar").addEventListener("click", () => {
+      compartilhar.hidden = !compartilhar.hidden;
+    });
+
+    document.getElementById("restaurar").addEventListener("click", () => {
+      mostrarMenu(false);
+      importarInput.click();
+    });
+
+    ["exportar", "limpar"].forEach(id => {
+      document.getElementById(id).addEventListener("click", () => mostrarMenu(false));
+    });
+
+    botaoCriar.addEventListener("click", () => conectar(true));
+    botaoEntrar.addEventListener("click", () => conectar(false));
+    botaoDesconectar.addEventListener("click", () => {
+      if (confirm("Desconectar da lista compartilhada?")) desconectar();
+    });
+
+    async function reconectar() {
+      if (!codigoAtual || pararDeOuvir) return;
+
+      try {
+        await carregarFirebase();
+        if (codigoAtual && !pararDeOuvir) ouvir();
+      } catch (erro) {
+        atualizarMenu(`🟠 Sem conexão: ${codigoAtual}`);
+      }
+    }
+
+    // Listas antigas (sem identificação) são convertidas aqui
+    itens = normalizar(itens);
+    salvar();
+    calcular();
+    atualizarMenu();
+    reconectar();
+    window.addEventListener("online", reconectar);
   </script>
+
 </body>
 </html>
