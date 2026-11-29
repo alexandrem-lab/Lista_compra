@@ -75,9 +75,13 @@
       <button type="button" id="abrirCompartilhar">🔗 Compartilhar lista ▾</button>
 
       <div id="compartilhar" class="compartilhar" hidden>
-        <p>Uma pessoa cria o código. A outra digita o mesmo código e toca em Entrar.</p>
+        <p><strong>Sem senha:</strong> código temporário, liberado quando todos desconectam.<br>
+           <strong>Com senha:</strong> código e lista ficam salvos para reconectar.</p>
         <label for="codigo">Código (6 a 30 letras, números ou -)</label>
         <input id="codigo" type="text" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" />
+        <button type="button" id="aleatorio">Gerar código aleatório</button>
+        <label for="senha" style="margin-top: 8px">Senha (opcional, mínimo 6)</label>
+        <input id="senha" type="password" maxlength="40" autocomplete="off" />
         <button type="button" id="criar" class="principal">Criar com este código</button>
         <button type="button" id="entrar">Entrar em uma lista existente</button>
         <button type="button" id="lerQr">📷 Ler QR Code</button>
@@ -1844,8 +1848,14 @@ module.exports = QRCode;
     const botaoDesconectar = document.getElementById("desconectar");
 
     // Sugestão de código gerada ao abrir; o usuário pode trocar
-    const sugestao = "lista-" + Math.random().toString(36).slice(2, 8);
-    codigoInput.value = codigoAtual || localStorage.getItem("meuCodigo") || sugestao;
+    const senhaInput = document.getElementById("senha");
+    const gerarCodigo = () => "lista-" + Math.random().toString(36).slice(2, 8);
+    codigoInput.value = codigoAtual || localStorage.getItem("ultimoCodigo") || gerarCodigo();
+
+    document.getElementById("aleatorio").addEventListener("click", () => {
+      codigoInput.value = gerarCodigo();
+      senhaInput.value = "";
+    });
 
     function atualizarMenu(texto) {
       situacao.textContent = texto ||
@@ -1855,6 +1865,8 @@ module.exports = QRCode;
       document.getElementById("mostrarQr").hidden = !codigoAtual;
       if (!codigoAtual) exibirQr(false);
       codigoInput.readOnly = Boolean(codigoAtual);
+      ["senha", "aleatorio"].forEach(id => document.getElementById(id).hidden = Boolean(codigoAtual));
+      document.querySelector('label[for="senha"]').hidden = Boolean(codigoAtual);
     }
 
     async function carregarFirebase() {
@@ -1872,10 +1884,49 @@ module.exports = QRCode;
       ]);
 
       const projeto = app.getApps()[0] || app.initializeApp(firebaseConfig);
-      await auth.signInAnonymously(auth.getAuth(projeto));
+      const sessao = await auth.signInAnonymously(auth.getAuth(projeto));
 
-      nuvem = { ...banco, db: banco.getDatabase(projeto) };
+      nuvem = { ...banco, db: banco.getDatabase(projeto), uid: sessao.user.uid };
       return nuvem;
+    }
+
+    // Identifica este aparelho entre os conectados
+    const aparelho = localStorage.getItem("aparelho") || novoId();
+    localStorage.setItem("aparelho", aparelho);
+
+    const no = caminho => nuvem.ref(nuvem.db, caminho);
+    const chaveSenha = codigo => `chave_${codigo}`;
+    const temPresentes = dados => Object.keys(dados?.presentes || {}).some(id => id !== aparelho);
+
+    // A senha nunca é enviada como texto: só o resumo (SHA-256)
+    async function resumo(codigo, senha) {
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${codigo}:${senha}`));
+      return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // O servidor só aceita se o resumo for igual ao registrado
+    function liberarAcesso(codigo, chave) {
+      return nuvem.set(no(`membros/${codigo}/${nuvem.uid}`), chave);
+    }
+
+    // Marca presença; o servidor remove sozinho se a conexão cair
+    async function marcarPresenca(codigo) {
+      const ref = no(`listas/${codigo}/presentes/${aparelho}`);
+      try {
+        await nuvem.onDisconnect(ref).remove();
+        if (codigo === codigoAtual) await nuvem.set(ref, true);
+      } catch (erro) { /* lista removida */ }
+    }
+
+    // Último a sair de um código temporário: apaga do servidor.
+    // Código com senha fica salvo, com os itens, para reconectar.
+    function liberarNoServidor(codigo) {
+      return nuvem.runTransaction(no(`listas/${codigo}`), atual => {
+        if (!atual) return atual;
+        if (!atual.protegida && !temPresentes(atual)) return null;
+        if (atual.presentes) delete atual.presentes[aparelho];
+        return atual;
+      });
     }
 
     function ouvir() {
@@ -1890,6 +1941,7 @@ module.exports = QRCode;
 
       const pararConexao = nuvem.onValue(nuvem.ref(nuvem.db, ".info/connected"), foto => {
         online = foto.val() === true;
+        if (online) marcarPresenca(codigoAtual);
         mostrar();
       });
 
@@ -1919,11 +1971,66 @@ module.exports = QRCode;
       };
     }
 
-    async function conectar(criar) {
+    const REGISTRADO = "Esse código já está registrado. Troque por outro, ou use Entrar com a senha dele.";
+
+    const negado = erro => /permission/i.test(`${erro.code} ${erro.message}`);
+
+    // Cria a lista; devolve false se o código estiver ocupado
+    async function criarLista(codigo, chave) {
+      const referencia = no(`listas/${codigo}`);
+      const nova = { criado: Date.now(), itens: paraNuvem(itens) };
+
+      if (!chave) {
+        try {
+          // Transação: só grava se estiver livre (inexistente ou sem ninguém conectado)
+          const r = await nuvem.runTransaction(referencia, atual => {
+            if (atual && (atual.protegida || temPresentes(atual))) return;
+            return nova;
+          }, { applyLocally: false });
+          return r.committed;
+        } catch (erro) {
+          if (negado(erro)) return false;
+          throw erro;
+        }
+      }
+
+      // Com senha: se houver lista temporária abandonada nesse código, remove
+      try {
+        const foto = await nuvem.get(referencia);
+        if (foto.exists() && !foto.val().protegida) {
+          if (temPresentes(foto.val())) return false;
+          await nuvem.remove(referencia);
+        }
+      } catch (erro) {
+        if (!negado(erro)) throw erro;
+      }
+
+      // Registra a senha (falha se o código já tiver dono)
+      await nuvem.set(no(`senhas/${codigo}`), chave).catch(() => {});
+
+      try {
+        await liberarAcesso(codigo, chave);
+      } catch (erro) {
+        if (negado(erro)) return false;
+        throw erro;
+      }
+
+      // Senha correta: é o dono. Cria, ou volta para a lista que já existe
+      await nuvem.runTransaction(referencia, atual => atual || { ...nova, protegida: true }, { applyLocally: false });
+      return true;
+    }
+
+    async function conectar(criar, chaveDoQr) {
       const codigo = codigoInput.value.trim().toLowerCase();
+      const senha = senhaInput.value;
 
       if (!/^[a-z0-9-]{6,30}$/.test(codigo)) {
         alert("Use de 6 a 30 caracteres: letras sem acento, números ou -");
+        return;
+      }
+
+      if (senha && senha.length < 6) {
+        alert("A senha precisa ter pelo menos 6 caracteres.");
         return;
       }
 
@@ -1931,47 +2038,68 @@ module.exports = QRCode;
 
       try {
         await carregarFirebase();
-        const referencia = nuvem.ref(nuvem.db, `listas/${codigo}`);
 
+        // Usa a senha digitada, a do QR Code ou a guardada neste aparelho
+        const chave = senha ? await resumo(codigo, senha)
+          : chaveDoQr || (criar ? "" : localStorage.getItem(chaveSenha(codigo)) || "");
         if (criar) {
-          // Transação: o servidor só grava se o código ainda não existir
-          const resultado = await nuvem.runTransaction(referencia, atual => {
-            if (atual !== null) return; // já existe: cancela
-            return { criado: Date.now(), itens: paraNuvem(itens) };
-          }, { applyLocally: false });
-
-          if (!resultado.committed) {
-            alert("Esse código já está registrado. Troque por outro.");
+          if (!await criarLista(codigo, chave)) {
+            alert(REGISTRADO);
             codigoInput.focus();
             return;
           }
-
           localStorage.setItem("meuCodigo", codigo);
-        } else {
-          const foto = await nuvem.get(referencia);
+        }
 
-          if (!foto.exists()) {
-            alert("Nenhuma lista encontrada com esse código.");
-            return;
-          }
-
-          if (!confirm("Entrar na lista compartilhada? Seus itens atuais continuam guardados.")) {
-            return;
+        if (chave && !criar) {
+          try {
+            await liberarAcesso(codigo, chave);
+          } catch (erro) {
+            if (!negado(erro)) throw erro;
+            // Código temporário não usa senha; segue e confere abaixo
+            localStorage.removeItem(chaveSenha(codigo));
           }
         }
+
+        let foto;
+        try {
+          foto = await nuvem.get(no(`listas/${codigo}`));
+        } catch (erro) {
+          if (!negado(erro)) throw erro;
+          alert("Senha incorreta ou não informada para esse código.");
+          senhaInput.focus();
+          return;
+        }
+
+        if (!foto.exists()) {
+          alert("Nenhuma lista encontrada com esse código.");
+          return;
+        }
+
+        if (!criar) {
+          if (!confirm("Entrar na lista compartilhada? Seus itens atuais continuam guardados.")) return;
+        }
+
+        if (chave && foto.val().protegida) localStorage.setItem(chaveSenha(codigo), chave);
+        else localStorage.removeItem(chaveSenha(codigo));
+
+        // Quando os itens deste aparelho vão para a lista, passam a viver nela
+        const meus = criar ? normalizar(Object.entries(foto.val().itens || {}).map(([id, d]) => ({ ...d, id }))) : [];
+        localStorage.setItem("listaCompartilhada", JSON.stringify(meus));
+        // Itens enviados na criação passam a viver na lista compartilhada.
+        // Se o código já existia (dono voltando), os itens do aparelho ficam guardados.
+        const enviados = criar && itens.every(i => foto.val().itens?.[i.id]);
+        if (enviados) localStorage.setItem("listaCompras", "[]");
 
         codigoAtual = codigoInput.value = codigo;
         localStorage.setItem("codigoLista", codigo);
-        // Quem criou enviou os itens: eles passam a viver na lista compartilhada
-        if (criar) {
-          localStorage.setItem("listaCompartilhada", JSON.stringify(itens));
-          localStorage.setItem("listaCompras", "[]");
-        } else {
-          localStorage.setItem("listaCompartilhada", "[]");
-          itens = [];
-          calcular();
-        }
+        localStorage.setItem("ultimoCodigo", codigo);
+        senhaInput.value = "";
+        itens = meus;
+        calcular();
+        atualizarMenu();
         mostrarMenu(false);
+
         ouvir();
       } catch (erro) {
         alert("Não foi possível conectar. " + erro.message);
@@ -1982,8 +2110,17 @@ module.exports = QRCode;
 
     // Ao desconectar, os itens compartilhados continuam salvos no aparelho
     function desconectar() {
+      const codigo = codigoAtual;
+      if (nuvem) {
+        despachar();
+        liberarNoServidor(codigo)
+          .then(() => nuvem.onDisconnect(no(`listas/${codigo}/presentes/${aparelho}`)).cancel())
+          .catch(() => {});
+      }
       if (pararDeOuvir) pararDeOuvir();
       pararDeOuvir = null;
+      fila = fila.filter(pedido => pedido.codigo !== codigo);
+      salvarFila();
 
       const ids = new Set(itens.map(i => i.id));
       const pessoais = normalizar(ler("listaCompras")).filter(i => !ids.has(i.id));
@@ -2037,7 +2174,8 @@ module.exports = QRCode;
     });
 
     function linkDaLista() {
-      return `${location.origin}${location.pathname}?lista=${codigoAtual}`;
+      const chave = localStorage.getItem(chaveSenha(codigoAtual));
+      return `${location.origin}${location.pathname}?lista=${codigoAtual}` + (chave ? `#k=${chave}` : "");
     }
 
     function desenharQr(texto) {
@@ -2072,7 +2210,7 @@ module.exports = QRCode;
     });
 
     // Usado pelo link do QR Code e pelo leitor de dentro do app
-    async function entrarNaLista(codigo) {
+    async function entrarNaLista(codigo, chave) {
       if (codigo === codigoAtual) {
         alert("Você já está conectado a essa lista.");
         return;
@@ -2084,15 +2222,19 @@ module.exports = QRCode;
       }
 
       codigoInput.value = codigo;
-      await conectar(false);
+      senhaInput.value = "";
+      await conectar(false, chave);
     }
+
+    const chaveDoLink = hash => (hash.match(/k=([0-9a-f]{64})/) || [])[1];
 
     async function entrarPeloLink() {
       const codigo = new URLSearchParams(location.search).get("lista");
       if (!codigo) return;
 
+      const chave = chaveDoLink(location.hash);
       history.replaceState(null, "", location.pathname);
-      if (codigo !== codigoAtual) await entrarNaLista(codigo);
+      if (codigo !== codigoAtual) await entrarNaLista(codigo, chave);
     }
 
     // ===== LEITOR DE QR CODE =====
@@ -2171,7 +2313,7 @@ module.exports = QRCode;
 
             if (codigo) {
               fecharLeitor();
-              entrarNaLista(codigo);
+              entrarNaLista(codigo, chaveDoLink(achado.data));
               return;
             }
           }
@@ -2199,6 +2341,8 @@ module.exports = QRCode;
 
       try {
         await carregarFirebase();
+        const chave = localStorage.getItem(chaveSenha(codigoAtual));
+        if (chave) await liberarAcesso(codigoAtual, chave).catch(() => {});
         if (codigoAtual && !pararDeOuvir) ouvir();
       } catch (erro) {
         atualizarMenu(`🟠 Sem conexão: ${codigoAtual}`);
