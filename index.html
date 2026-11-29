@@ -1853,7 +1853,7 @@ module.exports = QRCode;
       botaoCriar.hidden = botaoEntrar.hidden = Boolean(codigoAtual);
       botaoDesconectar.hidden = !codigoAtual;
       document.getElementById("mostrarQr").hidden = !codigoAtual;
-      if (!codigoAtual) document.getElementById("areaQr").hidden = true;
+      if (!codigoAtual) exibirQr(false);
       codigoInput.readOnly = Boolean(codigoAtual);
     }
 
@@ -2004,7 +2004,10 @@ module.exports = QRCode;
     function mostrarMenu(aberto) {
       menu.hidden = !aberto;
       abrirMenu.setAttribute("aria-expanded", aberto);
-      if (!aberto) compartilhar.hidden = true;
+      if (!aberto) {
+        compartilhar.hidden = true;
+        exibirQr(false);
+      }
     }
 
     abrirMenu.addEventListener("click", () => mostrarMenu(menu.hidden));
@@ -2057,9 +2060,15 @@ module.exports = QRCode;
       }));
     }
 
+    // O mesmo botão mostra e oculta o QR Code
+    function exibirQr(visivel) {
+      if (visivel) desenharQr(linkDaLista());
+      document.getElementById("areaQr").hidden = !visivel;
+      document.getElementById("mostrarQr").textContent = visivel ? "Ocultar QR Code" : "Mostrar QR Code";
+    }
+
     document.getElementById("mostrarQr").addEventListener("click", () => {
-      desenharQr(linkDaLista());
-      document.getElementById("areaQr").hidden = false;
+      exibirQr(document.getElementById("areaQr").hidden);
     });
 
     // Usado pelo link do QR Code e pelo leitor de dentro do app
