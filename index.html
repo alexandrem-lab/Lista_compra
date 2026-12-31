@@ -14,14 +14,21 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     [hidden] { display: none !important; }
     body { margin: 0; font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif; background: #f3f4f6; color: #111827; }
-    header { position: sticky; top: 0; z-index: 10; background: #16a34a; color: white; padding: 14px 56px; text-align: center; }
+    header { position: sticky; top: 0; z-index: 10; background: #16a34a; color: white; padding: 14px 56px 0; text-align: center; }
     header h1 { margin: 0; font-size: 18px; }
     .situacao { font-size: 12px; margin-top: 2px; }
     button { font: inherit; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; padding: 10px 14px; }
     input { width: 100%; min-width: 0; font-size: 16px; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; background: white; }
     input:focus { outline: 2px solid #16a34a; }
     label { display: block; font-size: 11px; font-weight: bold; color: #6b7280; margin-bottom: 3px; }
-    .menu-botao { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; color: white; font-size: 24px; }
+    .menu-botao { position: absolute; right: 8px; top: 8px; background: transparent; color: white; font-size: 24px; }
+    .barra-abas { display: flex; align-items: flex-end; gap: 6px; margin: 12px -56px 0; padding: 0 12px; }
+    .abas { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .abas::-webkit-scrollbar { display: none; }
+    .barra-abas button { flex: none; min-height: 44px; border-radius: 10px 10px 0 0; background: #0f6b31; color: white; font-size: 15px; white-space: nowrap; }
+    .barra-abas button[aria-selected="true"] { background: #f3f4f6; color: #111827; }
+    .barra-abas button:focus-visible { outline: 3px solid white; outline-offset: -4px; }
+    .total-todas { font-size: 12px; color: #6b7280; }
     .menu { position: absolute; right: 8px; top: 100%; width: min(300px, calc(100vw - 16px)); max-height: 75vh; overflow-y: auto;
             background: white; color: #111827; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.2); padding: 6px; text-align: left; }
     .menu > button { display: block; width: 100%; text-align: left; background: white; padding: 13px 12px; }
@@ -72,11 +79,18 @@
     <div id="situacao" class="situacao">Lista só neste aparelho</div>
     <button type="button" id="abrirMenu" class="menu-botao" aria-label="Abrir menu" aria-expanded="false">☰</button>
 
+    <div class="barra-abas">
+      <div id="abas" class="abas" role="tablist" aria-label="Suas listas"></div>
+      <button type="button" id="novaAba" aria-label="Criar nova lista">＋ Lista</button>
+    </div>
+
     <div id="menu" class="menu" hidden>
+      <button type="button" id="renomearAba">✏️ Renomear esta lista</button>
+      <button type="button" id="excluirAba" class="perigo">❌ Excluir esta lista</button>
       <button type="button" id="exportar">💾 Backup</button>
       <button type="button" id="restaurar">📂 Restaurar</button>
       <input type="file" id="importar" accept=".json" hidden />
-      <button type="button" id="limpar" class="perigo">🗑️ Limpar tudo</button>
+      <button type="button" id="limpar" class="perigo">🗑️ Limpar itens desta lista</button>
       <button type="button" id="abrirCompartilhar">🔗 Compartilhar lista ▾</button>
 
       <div id="compartilhar" class="compartilhar" hidden>
@@ -124,7 +138,7 @@
   </main>
 
   <div class="barra-total">
-    <span>Total geral</span>
+    <div><span id="rotuloTotal">Total geral</span><div id="totalTodas" class="total-todas" hidden></div></div>
     <div id="totalGeral" class="valor-total">R$ 0,00</div>
   </div>
 
@@ -1406,7 +1420,7 @@ module.exports = QRCode;
     // Os dados do Firebase ficam em config.js, para as atualizações não apagarem
     const firebaseConfig = window.FIREBASE_CONFIG || {};
 
-    const VERSAO = "3";
+    const VERSAO = "4";
 
     // Antes de uma versão nova mexer nos dados, guarda uma cópia deles
     if (localStorage.getItem("versaoApp") !== VERSAO) {
@@ -1440,9 +1454,27 @@ module.exports = QRCode;
       return [];
     }
 
-    let codigoAtual = localStorage.getItem("codigoLista") || "";
+    // ===== ABAS: cada lista tem seus itens e, se compartilhada, seu próprio código =====
+    // A primeira aba ("1") usa os mesmos nomes das versões antigas, então nada precisa ser movido
+    let abas = ler("abas").filter(a => a && a.id);
+    if (!abas.length) abas = [{ id: "1", nome: "Mercado" }];
+    let abaAtual = localStorage.getItem("abaAtual");
+    if (!abas.some(a => a.id === abaAtual)) abaAtual = abas[0].id;
+
+    const K = (chave, id = abaAtual) => id === "1" ? chave : chave + "_" + id;
+    const codigoDaAba = id => localStorage.getItem(K("codigoLista", id)) || "";
+    const itensDaAba = id => id === abaAtual ? itens
+      : ler(K(codigoDaAba(id) ? "listaCompartilhada" : "listaCompras", id));
+    const nomeAtual = () => abas.find(a => a.id === abaAtual).nome;
+
+    function salvarAbas() {
+      localStorage.setItem("abas", JSON.stringify(abas));
+      localStorage.setItem("abaAtual", abaAtual);
+    }
+
+    let codigoAtual = codigoDaAba(abaAtual);
     // A lista pessoal e a compartilhada ficam guardadas separadas
-    let itens = ler(codigoAtual ? "listaCompartilhada" : "listaCompras");
+    let itens = ler(K(codigoAtual ? "listaCompartilhada" : "listaCompras"));
     let nuvem = null;          // funções do Firebase
     let pararDeOuvir = null;
 
@@ -1502,7 +1534,7 @@ module.exports = QRCode;
 
     function salvar() {
       const chave = codigoAtual ? "listaCompartilhada" : "listaCompras";
-      localStorage.setItem(chave, JSON.stringify(itens));
+      localStorage.setItem(K(chave), JSON.stringify(itens));
     }
 
     function novoId() {
@@ -1739,12 +1771,121 @@ module.exports = QRCode;
 
       atualizarTotais();
       vazio.style.display = itens.length === 0 ? "block" : "none";
+      desenharAbas();
     }
 
     function atualizarTotais() {
-      const soma = itens.reduce((total, item) => total + totalDoItem(item), 0);
-      totalGeral.textContent = formatar(soma);
+      const somar = lista => lista.reduce((total, item) => total + totalDoItem(item), 0);
+      totalGeral.textContent = formatar(somar(itens));
+
+      const varias = abas.length > 1;
+      document.getElementById("rotuloTotal").textContent = varias ? "Total: " + nomeAtual() : "Total geral";
+      const todas = document.getElementById("totalTodas");
+      todas.hidden = !varias;
+      if (varias) todas.textContent = "Todas as listas: " + formatar(abas.reduce((t, a) => t + somar(itensDaAba(a.id)), 0));
     }
+
+    let abasDesenhadas = "";
+
+    function desenharAbas() {
+      // Só redesenha se algo mudou, para não perder um toque no meio
+      const retrato = JSON.stringify([abaAtual, abas.map(a => [a.id, a.nome, codigoDaAba(a.id), itensDaAba(a.id).length])]);
+      if (retrato === abasDesenhadas) return;
+      abasDesenhadas = retrato;
+
+      const area = document.getElementById("abas");
+      area.replaceChildren(...abas.map(aba => {
+        const botao = document.createElement("button");
+        const total = itensDaAba(aba.id).length;
+        botao.type = "button";
+        botao.setAttribute("role", "tab");
+        botao.setAttribute("aria-selected", aba.id === abaAtual);
+        botao.textContent = (codigoDaAba(aba.id) ? "🔗 " : "") + aba.nome + (total ? " (" + total + ")" : "");
+        botao.addEventListener("click", () => trocarAba(aba.id));
+        return botao;
+      }));
+      document.getElementById("excluirAba").hidden = abas.length < 2;
+    }
+
+    // Só a aba aberta recebe as mudanças ao vivo; as outras atualizam ao serem abertas
+    function trocarAba(id) {
+      if (id === abaAtual) return true;
+      if (botaoCriar.disabled) {
+        alert("Aguarde a conexão terminar para trocar de lista.");
+        return false;
+      }
+
+      document.activeElement?.blur();
+      if (pararDeOuvir) pararDeOuvir();
+      pararDeOuvir = null;
+
+      abaAtual = id;
+      salvarAbas();
+      codigoAtual = codigoDaAba(id);
+      itens = normalizar(ler(K(codigoAtual ? "listaCompartilhada" : "listaCompras")));
+      salvar();
+
+      codigoInput.value = codigoAtual || localStorage.getItem(K("ultimoCodigo")) || gerarCodigo();
+      senhaInput.value = "";
+      fecharCards();
+      mostrarMenu(false);
+      calcular();
+      atualizarMenu();
+      document.querySelector('#abas [aria-selected="true"]').scrollIntoView({ block: "nearest", inline: "nearest" });
+      window.scrollTo(0, 0);
+      reconectar();
+      return true;
+    }
+
+    function criarAba(nome) {
+      const id = novoId();
+      abas.push({ id, nome });
+      if (trocarAba(id)) return true;
+      abas = abas.filter(a => a.id !== id);
+      return false;
+    }
+
+    function removerAba(id, destino) {
+      if (!trocarAba(destino)) return;
+      abas = abas.filter(a => a.id !== id);
+      salvarAbas();
+      ["codigoLista", "listaCompras", "listaCompartilhada", "ultimoCodigo"].forEach(c => localStorage.removeItem(K(c, id)));
+      calcular();
+    }
+
+    function pedirNome(pergunta, sugestao) {
+      const nome = (prompt(pergunta, sugestao) || "").trim().slice(0, 24);
+      if (!nome || nome === sugestao) return "";
+      if (abas.some(a => a.nome.toLowerCase() === nome.toLowerCase() && a.nome !== sugestao)) {
+        alert("Já existe uma lista com esse nome.");
+        return "";
+      }
+      return nome;
+    }
+
+    document.getElementById("novaAba").addEventListener("click", () => {
+      const nome = pedirNome("Nome da nova lista (ex.: Açougue)", "");
+      if (nome && criarAba(nome)) itemInput.focus();
+    });
+
+    document.getElementById("renomearAba").addEventListener("click", () => {
+      mostrarMenu(false);
+      const nome = pedirNome("Novo nome da lista", nomeAtual());
+      if (!nome) return;
+      abas.find(a => a.id === abaAtual).nome = nome;
+      salvarAbas();
+      calcular();
+    });
+
+    document.getElementById("excluirAba").addEventListener("click", () => {
+      mostrarMenu(false);
+      if (abas.length < 2 || botaoCriar.disabled) return;
+      const aviso = codigoAtual ? " Você sai da lista compartilhada." : "";
+      if (!confirm('Excluir a lista "' + nomeAtual() + '" e os itens dela deste aparelho?' + aviso)) return;
+      const id = abaAtual;
+      if (codigoAtual) desconectar();
+      removerAba(id, abas.find(a => a.id !== id).id);
+    });
 
     valorInput.addEventListener("input", () => mascararValor(valorInput));
 
@@ -1777,12 +1918,14 @@ module.exports = QRCode;
     });
 
     document.getElementById("exportar").addEventListener("click", () => {
-      if (itens.length === 0) {
-        alert("A lista está vazia.");
+      // Com várias abas, o backup leva todas
+      const listas = abas.map(a => ({ nome: a.nome, itens: itensDaAba(a.id) }));
+      if (listas.every(l => l.itens.length === 0)) {
+        alert(abas.length > 1 ? "As listas estão vazias." : "A lista está vazia.");
         return;
       }
 
-      const dados = JSON.stringify(itens, null, 2);
+      const dados = JSON.stringify(abas.length > 1 ? { listas } : itens, null, 2);
       const blob = new Blob([dados], { type: "application/json" });
       const link = document.createElement("a");
       const data = new Date().toISOString().slice(0, 10);
@@ -1807,6 +1950,11 @@ module.exports = QRCode;
         try {
           const dadosImportados = JSON.parse(leitor.result);
 
+          if (Array.isArray(dadosImportados?.listas)) {
+            restaurarListas(dadosImportados.listas);
+            return;
+          }
+
           const listaImportada = extrairLista(dadosImportados);
 
           if (!listaImportada || (listaImportada.length && !normalizar(listaImportada).length)) {
@@ -1814,7 +1962,7 @@ module.exports = QRCode;
             return;
           }
 
-          if (itens.length && !confirm("O backup vai substituir a lista atual. Continuar?")) return;
+          if (itens.length && !confirm('O backup vai substituir a lista "' + nomeAtual() + '". Continuar?')) return;
 
           itens = normalizar(listaImportada);
           salvar();
@@ -1831,12 +1979,40 @@ module.exports = QRCode;
       evento.target.value = "";
     });
 
+    // Backup com várias listas: substitui as de mesmo nome e cria as que faltam
+    function restaurarListas(listas) {
+      const validas = listas.filter(l => l && l.nome && Array.isArray(l.itens))
+        .map(l => ({ nome: String(l.nome).slice(0, 24), itens: normalizar(l.itens) }));
+      if (!validas.length) {
+        alert("Arquivo de backup inválido.");
+        return;
+      }
+      if (!confirm("Restaurar: " + validas.map(l => l.nome).join(", ") + "? Listas deste aparelho com o mesmo nome serão substituídas.")) return;
+
+      // Aparelho novo: aproveita a aba vazia em vez de deixá-la sobrando
+      if (abas.length === 1 && !itens.length && !codigoAtual && !validas.some(l => l.nome === abas[0].nome)) {
+        abas[0].nome = validas[0].nome;
+      }
+
+      validas.forEach(l => {
+        // Listas compartilhadas não são substituídas, para não mudar a lista dos outros
+        let aba = abas.find(a => a.nome === l.nome && !codigoDaAba(a.id));
+        if (!aba) abas.push(aba = { id: novoId(), nome: l.nome });
+        localStorage.setItem(K("listaCompras", aba.id), JSON.stringify(l.itens));
+        if (aba.id === abaAtual) itens = l.itens;
+      });
+
+      salvarAbas();
+      calcular();
+      alert("Backup carregado com sucesso!");
+    }
+
     document.getElementById("limpar").addEventListener("click", () => {
       if (itens.length === 0) return;
 
       const aviso = codigoAtual ? " Ela será apagada para todos os conectados." : "";
 
-      if (confirm("Deseja realmente limpar toda a lista?" + aviso)) {
+      if (confirm('Apagar todos os itens da lista "' + nomeAtual() + '"?' + aviso)) {
         itens = [];
         salvar();
         calcular();
@@ -1855,7 +2031,7 @@ module.exports = QRCode;
     // Sugestão de código gerada ao abrir; o usuário pode trocar
     const senhaInput = document.getElementById("senha");
     const gerarCodigo = () => "lista-" + Math.random().toString(36).slice(2, 8);
-    codigoInput.value = codigoAtual || localStorage.getItem("ultimoCodigo") || gerarCodigo();
+    codigoInput.value = codigoAtual || localStorage.getItem(K("ultimoCodigo")) || gerarCodigo();
 
     document.getElementById("aleatorio").addEventListener("click", () => {
       codigoInput.value = gerarCodigo();
@@ -1892,6 +2068,19 @@ module.exports = QRCode;
       const sessao = await auth.signInAnonymously(auth.getAuth(projeto));
 
       nuvem = { ...banco, db: banco.getDatabase(projeto), uid: sessao.user.uid };
+
+      const outras = () => abas.map(a => codigoDaAba(a.id)).filter(c => c && c !== codigoAtual);
+      outras().forEach(c => {
+        const chave = localStorage.getItem(chaveSenha(c));
+        if (chave) liberarAcesso(c, chave).catch(() => {});
+      });
+      // Mantém a presença nas listas compartilhadas das outras abas
+      nuvem.onValue(no(".info/connected"), foto => {
+        if (foto.val() !== true) return;
+        outras().forEach(c => nuvem.get(no("listas/" + c))
+          .then(f => { if (f.val()?.criado) return marcarPresenca(c); })
+          .catch(() => {}));
+      });
       return nuvem;
     }
 
@@ -1919,7 +2108,7 @@ module.exports = QRCode;
       const ref = no(`listas/${codigo}/presentes/${aparelho}`);
       try {
         await nuvem.onDisconnect(ref).remove();
-        if (codigo === codigoAtual) await nuvem.set(ref, true);
+        if (abas.some(a => codigoDaAba(a.id) === codigo)) await nuvem.set(ref, true);
       } catch (erro) { /* lista removida */ }
     }
 
@@ -2034,6 +2223,12 @@ module.exports = QRCode;
         return;
       }
 
+      const repetida = abas.find(a => a.id !== abaAtual && codigoDaAba(a.id) === codigo);
+      if (repetida) {
+        alert('Essa lista já está aberta na aba "' + repetida.nome + '".');
+        return;
+      }
+
       if (senha && senha.length < 6) {
         alert("A senha precisa ter pelo menos 6 caracteres.");
         return;
@@ -2090,15 +2285,15 @@ module.exports = QRCode;
 
         // Quando os itens deste aparelho vão para a lista, passam a viver nela
         const meus = criar ? normalizar(Object.entries(foto.val().itens || {}).map(([id, d]) => ({ ...d, id }))) : [];
-        localStorage.setItem("listaCompartilhada", JSON.stringify(meus));
+        localStorage.setItem(K("listaCompartilhada"), JSON.stringify(meus));
         // Itens enviados na criação passam a viver na lista compartilhada.
         // Se o código já existia (dono voltando), os itens do aparelho ficam guardados.
         const enviados = criar && itens.every(i => foto.val().itens?.[i.id]);
-        if (enviados) localStorage.setItem("listaCompras", "[]");
+        if (enviados) localStorage.setItem(K("listaCompras"), "[]");
 
         codigoAtual = codigoInput.value = codigo;
-        localStorage.setItem("codigoLista", codigo);
-        localStorage.setItem("ultimoCodigo", codigo);
+        localStorage.setItem(K("codigoLista"), codigo);
+        localStorage.setItem(K("ultimoCodigo"), codigo);
         senhaInput.value = "";
         itens = meus;
         calcular();
@@ -2128,12 +2323,12 @@ module.exports = QRCode;
       salvarFila();
 
       const ids = new Set(itens.map(i => i.id));
-      const pessoais = normalizar(ler("listaCompras")).filter(i => !ids.has(i.id));
+      const pessoais = normalizar(ler(K("listaCompras"))).filter(i => !ids.has(i.id));
       const juntos = [...itens, ...pessoais].sort((a, b) => b.ordem - a.ordem);
 
       // Grava a lista antes de esquecer o código
-      localStorage.setItem("listaCompras", JSON.stringify(juntos));
-      localStorage.removeItem("codigoLista");
+      localStorage.setItem(K("listaCompras"), JSON.stringify(juntos));
+      localStorage.removeItem(K("codigoLista"));
       codigoAtual = "";
       itens = juntos;
       calcular();
@@ -2221,14 +2416,26 @@ module.exports = QRCode;
         return;
       }
 
-      if (codigoAtual) {
-        if (!confirm(`Trocar a lista "${codigoAtual}" por "${codigo}"? Os itens atuais continuam salvos.`)) return;
-        desconectar();
+      const aberta = abas.find(a => codigoDaAba(a.id) === codigo);
+      if (aberta) {
+        trocarAba(aberta.id);
+        return;
+      }
+
+      // Se a aba atual já tem itens, a lista recebida abre em uma aba nova
+      let anterior = null;
+      if (codigoAtual || itens.length) {
+        anterior = abaAtual;
+        let nome = "Compartilhada";
+        for (let n = 2; abas.some(a => a.nome === nome); n++) nome = "Compartilhada " + n;
+        if (!criarAba(nome)) return;
       }
 
       codigoInput.value = codigo;
       senhaInput.value = "";
       await conectar(false, chave);
+      // Cancelou ou não conseguiu entrar: desfaz a aba nova
+      if (anterior && !codigoAtual) removerAba(abaAtual, anterior);
     }
 
     const chaveDoLink = hash => (hash.match(/k=([0-9a-f]{64})/) || [])[1];
@@ -2342,13 +2549,20 @@ module.exports = QRCode;
     });
 
     async function reconectar() {
+      if (!codigoAtual && abas.some(a => codigoDaAba(a.id))) {
+        try {
+          await carregarFirebase();
+          despachar();
+        } catch (erro) { /* tenta de novo depois */ }
+      }
       if (!codigoAtual || pararDeOuvir) return;
 
+      const codigo = codigoAtual;
       try {
         await carregarFirebase();
         const chave = localStorage.getItem(chaveSenha(codigoAtual));
         if (chave) await liberarAcesso(codigoAtual, chave).catch(() => {});
-        if (codigoAtual && !pararDeOuvir) ouvir();
+        if (codigoAtual === codigo && !pararDeOuvir) ouvir();
       } catch (erro) {
         atualizarMenu(`🟠 Sem conexão: ${codigoAtual}`);
       }
