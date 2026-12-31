@@ -2399,14 +2399,15 @@ module.exports = QRCode;
     // Ao desconectar, os itens compartilhados continuam salvos no aparelho
     function desconectar() {
       const codigo = codigoAtual;
+      // Para de ouvir antes de sair, para não receber o aviso da própria saída
+      if (pararDeOuvir) pararDeOuvir();
+      pararDeOuvir = null;
       if (nuvem) {
         despachar();
         liberarNoServidor(codigo)
           .then(() => nuvem.onDisconnect(no(`listas/${codigo}/presentes/${aparelho}`)).cancel())
           .catch(() => {});
       }
-      if (pararDeOuvir) pararDeOuvir();
-      pararDeOuvir = null;
       fila = fila.filter(pedido => pedido.codigo !== codigo);
       salvarFila();
 
